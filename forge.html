@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>faviconforge</title>
+<style>
+:root{--bg:#111418;--surface:#191d24;--orange:#f0a060;--cream:#e8edf5;--muted:#7d8a9a;--line:rgba(240,160,96,.2)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:var(--bg);color:var(--cream);font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;padding:40px 20px}
+h1{font-size:28px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.sub{font-size:14px;color:var(--muted);margin-bottom:32px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px;width:100%;max-width:560px;margin-bottom:20px}
+.drop-zone{border:2px dashed var(--line);border-radius:12px;padding:32px;text-align:center;cursor:pointer;transition:.15s;margin-bottom:20px}
+.drop-zone:hover,.drop-zone.over{border-color:var(--orange);background:rgba(240,160,96,.05)}
+.drop-zone p{font-size:14px;color:var(--muted)}
+.drop-zone .icon{font-size:40px;margin-bottom:10px}
+#fileInput{display:none}
+.preview{display:flex;gap:16px;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap}
+.preview img{max-width:120px;max-height:120px;border-radius:8px;border:1px solid var(--line)}
+.preview .info{flex:1;min-width:140px}
+.preview .info p{font-size:13px;color:var(--muted);margin-bottom:6px}
+.preview .info strong{color:var(--cream);font-size:14px}
+.sizes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.size-btn{padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--cream);font-size:13px;cursor:pointer}
+.size-btn.on{background:rgba(240,160,96,.2);border-color:var(--orange);color:var(--orange);font-weight:600}
+.trim-row{display:flex;align-items:center;gap:10px;margin-bottom:20px;font-size:13px;color:var(--muted)}
+.trim-row input{accent-color:var(--orange)}
+.forge-btn{width:100%;background:var(--orange);color:#1a0a00;font-size:15px;font-weight:700;padding:13px;border:0;border-radius:10px;cursor:pointer;font-family:inherit}
+.forge-btn:hover{opacity:.9}
+.forge-btn:disabled{opacity:.4;cursor:not-allowed}
+.results{display:flex;flex-wrap:wrap;gap:12px}
+.result-item{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center;cursor:pointer;transition:.15s}
+.result-item:hover{border-color:var(--orange)}
+.result-item canvas{display:block;margin:0 auto 8px;image-rendering:pixelated}
+.result-item p{font-size:11px;color:var(--muted)}
+.result-item .dl{font-size:11px;color:var(--orange);margin-top:4px}
+footer{margin-top:30px;font-size:12px;color:var(--muted)}
+footer a{color:var(--orange);text-decoration:none}
+</style>
+</head>
+<body>
+<h1>🔨 faviconforge</h1>
+<p class="sub">Turn any image into a favicon — PNG + ICO, all sizes, 100% local</p>
+
+<div class="card">
+  <div class="drop-zone" id="dropZone">
+    <div class="icon">🖼️</div>
+    <p>Drop an image here, or <strong style="color:var(--orange);cursor:pointer" id="browseBtn">browse</strong></p>
+    <p style="margin-top:6px;font-size:12px">PNG, JPG, SVG, WebP — or right-click any image on the web → Generate favicon</p>
+  </div>
+  <input type="file" id="fileInput" accept="image/*"/>
+
+  <div id="previewSection" style="display:none">
+    <div class="preview">
+      <img id="previewImg" src="" alt="preview"/>
+      <div class="info">
+        <p>Selected sizes:</p>
+        <strong id="sizesSummary">16, 32, 48, 64, 128</strong>
+      </div>
+    </div>
+    <div class="sizes" id="sizeButtons"></div>
+    <div class="trim-row">
+      <input type="checkbox" id="trimCheck" checked/>
+      <label for="trimCheck">Remove whitespace padding (trim)</label>
+    </div>
+    <button class="forge-btn" id="forgeBtn">🔨 Generate favicons</button>
+  </div>
+</div>
+
+<div class="card" id="resultsCard" style="display:none">
+  <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Click any preview to download it as PNG:</p>
+  <div class="results" id="results"></div>
+  <button style="margin-top:16px;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--orange);font-size:13px;cursor:pointer" id="downloadAll">⬇ Download all as ZIP</button>
+</div>
+
+<footer>100% local · no data sent · <a href="https://github.com/elonmust26/faviconforge" target="_blank">GitHub</a> · built by @ElonCmedia</footer>
+
+<script>
+// ── State ──
+const SIZES = [16, 32, 48, 64, 128, 180, 192, 512];
+let selectedSizes = new Set([16, 32, 48, 64, 128]);
+let sourceImg = null;
+
+// ── DOM ──
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const previewSection = document.getElementById('previewSection');
+const previewImg = document.getElementById('previewImg');
+const sizeButtons = document.getElementById('sizeButtons');
+const forgeBtn = document.getElementById('forgeBtn');
+const resultsCard = document.getElementById('resultsCard');
+const results = document.getElementById('results');
+const sizesSummary = document.getElementById('sizesSummary');
+
+// Size buttons
+SIZES.forEach(s => {
+  const b = document.createElement('button');
+  b.className = 'size-btn' + (selectedSizes.has(s) ? ' on' : '');
+  b.textContent = `${s}px`;
+  b.addEventListener('click', () => {
+    if (selectedSizes.has(s)) { if (selectedSizes.size > 1) selectedSizes.delete(s); }
+    else selectedSizes.add(s);
+    b.className = 'size-btn' + (selectedSizes.has(s) ? ' on' : '');
+    sizesSummary.textContent = [...selectedSizes].sort((a,b)=>a-b).join(', ');
+  });
+  sizeButtons.appendChild(b);
+});
+
+// Load from URL param (right-click flow)
+const params = new URLSearchParams(location.search);
+const srcParam = params.get('src');
+if (srcParam) loadFromUrl(decodeURIComponent(srcParam));
+
+function loadFromUrl(url) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => { sourceImg = img; showPreview(url); };
+  img.onerror = () => { alert('Could not load image (CORS restriction). Try downloading the image first and using the file picker.'); };
+  img.src = url;
+}
+
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => { sourceImg = img; showPreview(e.target.result); };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function showPreview(src) {
+  previewImg.src = src;
+  previewSection.style.display = 'block';
+  sizesSummary.textContent = [...selectedSizes].sort((a,b)=>a-b).join(', ');
+  resultsCard.style.display = 'none';
+}
+
+// Drag & drop
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadFile(file);
+});
+dropZone.addEventListener('click', () => fileInput.click());
+document.getElementById('browseBtn').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+// ── Canvas render ──
+function renderToCanvas(size, trim) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  if (trim && sourceImg) {
+    // draw at original size → trim whitespace → redraw cropped to target size
+    const tmp = document.createElement('canvas');
+    tmp.width = sourceImg.naturalWidth; tmp.height = sourceImg.naturalHeight;
+    const tc = tmp.getContext('2d');
+    tc.drawImage(sourceImg, 0, 0);
+    const {x, y, w, h} = getContentBounds(tc, tmp.width, tmp.height);
+    ctx.drawImage(tmp, x, y, w, h, 0, 0, size, size);
+  } else {
+    ctx.drawImage(sourceImg, 0, 0, size, size);
+  }
+  return c;
+}
+
+function getContentBounds(ctx, W, H) {
+  const data = ctx.getImageData(0, 0, W, H).data;
+  let minX=W, minY=H, maxX=0, maxY=0;
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+    const a = data[(y*W+x)*4+3];
+    if (a > 10) { if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
+  }
+  if (maxX <= minX || maxY <= minY) return {x:0,y:0,w:W,h:H};
+  return {x:minX, y:minY, w:maxX-minX+1, h:maxY-minY+1};
+}
+
+forgeBtn.addEventListener('click', () => {
+  if (!sourceImg) return;
+  const trim = document.getElementById('trimCheck').checked;
+  results.innerHTML = '';
+  const sorted = [...selectedSizes].sort((a,b)=>a-b);
+  const canvases = {};
+
+  sorted.forEach(s => {
+    const c = renderToCanvas(s, trim);
+    canvases[s] = c;
+    const item = document.createElement('div'); item.className = 'result-item';
+    const preview = renderToCanvas(Math.min(s, 96), trim); // display cap
+    preview.style.width = preview.style.height = Math.min(s, 96) + 'px';
+    const label = document.createElement('p'); label.textContent = `${s}×${s}`;
+    const dl = document.createElement('div'); dl.className = 'dl'; dl.textContent = '⬇ Download PNG';
+    item.append(preview, label, dl);
+    item.addEventListener('click', () => {
+      c.toBlob(blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `favicon-${s}x${s}.png`;
+        a.click();
+      });
+    });
+    results.appendChild(item);
+  });
+  resultsCard.style.display = 'block';
+
+  // ZIP download
+  document.getElementById('downloadAll').onclick = async () => {
+    // Simple ZIP using raw bytes (no external lib)
+    const files = await Promise.all(sorted.map(s => new Promise(res => canvases[s].toBlob(b => b.arrayBuffer().then(ab => res({name:`favicon-${s}x${s}.png`, data: new Uint8Array(ab)}))))));
+    const zip = buildZip(files);
+    const blob = new Blob([zip], {type:'application/zip'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'favicons.zip'; a.click();
+  };
+});
+
+// ── Minimal ZIP builder (no external dep) ──
+function buildZip(files) {
+  const enc = s => new TextEncoder().encode(s);
+  const crc32 = data => {
+    let c=0xFFFFFFFF;
+    const t=new Uint32Array(256);
+    for(let i=0;i<256;i++){let n=i;for(let j=0;j<8;j++)n=n&1?0xEDB88320^(n>>>1):n>>>1;t[i]=n}
+    for(const b of data)c=t[(c^b)&0xFF]^(c>>>8);
+    return (c^0xFFFFFFFF)>>>0;
+  };
+  const u32le = n => {const a=new Uint8Array(4);new DataView(a.buffer).setUint32(0,n,true);return a};
+  const u16le = n => {const a=new Uint8Array(2);new DataView(a.buffer).setUint16(0,n,true);return a};
+  const concat = (...parts) => {const len=parts.reduce((s,p)=>s+p.length,0);const r=new Uint8Array(len);let off=0;parts.forEach(p=>{r.set(p,off);off+=p.length});return r};
+  const localHeaders = []; const cdHeaders = []; let offset = 0;
+  files.forEach(({name, data}) => {
+    const fn = enc(name); const crc = crc32(data); const sz = data.length;
+    const lh = concat(new Uint8Array([0x50,0x4B,0x03,0x04]),u16le(20),u16le(0),u16le(0),u16le(0),u16le(0),u32le(crc),u32le(sz),u32le(sz),u16le(fn.length),u16le(0),fn);
+    localHeaders.push({lh, data, fn, crc, sz, offset});
+    offset += lh.length + sz;
+    const cd = concat(new Uint8Array([0x50,0x4B,0x01,0x02]),u16le(20),u16le(20),u16le(0),u16le(0),u16le(0),u16le(0),u32le(crc),u32le(sz),u32le(sz),u16le(fn.length),u16le(0),u16le(0),u16le(0),u16le(0),u32le(0),u32le(localHeaders[localHeaders.length-1].offset),fn);
+    cdHeaders.push(cd);
+  });
+  const cdStart = offset; const cdSize = cdHeaders.reduce((s,c)=>s+c.length,0);
+  const eocd = concat(new Uint8Array([0x50,0x4B,0x05,0x06]),u16le(0),u16le(0),u16le(files.length),u16le(files.length),u32le(cdSize),u32le(cdStart),u16le(0));
+  return concat(...localHeaders.flatMap(({lh,data})=>[lh,data]),...cdHeaders,eocd);
+}
+</script>
+</body>
+</html>

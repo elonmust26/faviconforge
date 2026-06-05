@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"/>
+<style>
+body{width:280px;font-family:system-ui,sans-serif;background:#111418;color:#e8edf5;padding:18px;text-align:center}
+h1{font-size:19px;margin-bottom:6px}
+p{font-size:12px;color:#7d8a9a;margin-bottom:16px;line-height:1.5}
+button{width:100%;padding:11px;border-radius:10px;border:0;background:#f0a060;color:#1a0a00;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:8px}
+button:hover{opacity:.9}
+.hint{font-size:11px;color:#5a6a7a;line-height:1.4}
+</style>
+</head>
+<body>
+<h1>🔨 faviconforge</h1>
+<p>Turn any image into a favicon in all sizes — 100% in your browser.</p>
+<button id="open">Open faviconforge</button>
+<div class="hint">Or right-click any image on a webpage → "Generate favicon (faviconforge)"</div>
+<script>
+document.getElementById('open').addEventListener('click',()=>{
+  chrome.tabs.create({url:chrome.runtime.getURL('forge.html')});
+});
+</script>
+</body>
+</html>
