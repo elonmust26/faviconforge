@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "faviconforge — create favicons from any image",
   "version": "0.1.0",
-  "description": "Turn any image on the web into a favicon. Right-click an image → Generate favicon → download .ico and .png in all sizes. No upload, 100% local.",
+  "description": "Right-click any image to generate a favicon. Download .ico and .png in all sizes. No upload, 100% local.",
   "permissions": [],
   "host_permissions": ["<all_urls>"],
   "action": {
