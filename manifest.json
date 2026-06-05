@@ -3,8 +3,7 @@
   "name": "faviconforge — create favicons from any image",
   "version": "0.1.0",
   "description": "Right-click any image to generate a favicon. Download .ico and .png in all sizes. No upload, 100% local.",
-  "permissions": [],
-  "host_permissions": ["<all_urls>"],
+  "permissions": ["activeTab"],
   "action": {
     "default_popup": "popup.html",
     "default_title": "faviconforge",
